@@ -151,8 +151,8 @@ function renderAll(prev) {
   const d = S.data;
   const chains = new Set(['solana']);
   [...(d.positions_detail || []), ...(d.analyst || []), ...(d.feed || [])].forEach((o) => chains.add(chainOf(o)));
-  (d.chains || []).forEach((c) => chains.add(String(c).toLowerCase()));
-  $('chains').textContent = 'Memecoins · ' + [...chains].map((c) => CHAIN_NAME[c] || c).join(' · ');
+  (d.chains || []).forEach((c) => chains.add(String((c && c.chain) || c).toLowerCase()));
+  $('chains').textContent = 'Memecoins · ' + (chains.size > 2 ? [...chains].map((c) => CHAIN_SHORT[c] || c.toUpperCase()).join(' · ') : [...chains].map((c) => CHAIN_NAME[c] || c).join(' · '));
   $('sub').textContent = 'Saldo inicial ' + money(d.start_balance || START) + ' · en marcha desde ' + d.started_at + ' · máximo ' + money(d.ath_equity || 0);
   renderHeadline(); renderStatus(); renderAgents(); renderPositions(); renderFeed(); renderClosed(); drawEquity();
   if (S.openId != null) renderDetail(false);
@@ -218,7 +218,7 @@ function drawArea(cv, pts, o) {
   path(); g.lineTo(X(pts[pts.length - 1].ts), B); g.lineTo(X(pts[0].ts), B); g.closePath(); g.fillStyle = grad; g.fill();
   g.save(); g.shadowColor = col; g.shadowBlur = 12; g.strokeStyle = col; g.lineWidth = 2.2; path(); g.stroke(); g.restore();
   const lp = pts[pts.length - 1]; g.save(); g.shadowColor = col; g.shadowBlur = 14; g.fillStyle = col; g.beginPath(); g.arc(X(lp.ts), Y(lp.v), 3.6, 0, 7); g.fill(); g.restore();
-  (o.markers || []).forEach((m) => { if (m.ts < t0 - 1 || m.ts > t1 + 1) return; const x = X(Math.min(Math.max(m.ts, t0), t1)), y = Y(m.v), c = m.kind === 'buy' ? '#00ff88' : '#ff3b5c'; g.fillStyle = c; g.strokeStyle = '#000'; g.lineWidth = 2; g.beginPath(); if (m.kind === 'buy') { g.moveTo(x, y + 2); g.lineTo(x - 6, y + 12); g.lineTo(x + 6, y + 12); } else { g.moveTo(x, y - 2); g.lineTo(x - 6, y - 12); g.lineTo(x + 6, y - 12); } g.closePath(); g.stroke(); g.fill(); g.font = 'bold 10px -apple-system,sans-serif'; g.textAlign = 'center'; g.fillText(m.kind === 'buy' ? 'COMPRA' : 'VENTA', x, m.kind === 'buy' ? y + 23 : y - 15); });
+  (o.markers || []).forEach((m) => { if (m.ts < t0 - 1 || m.ts > t1 + 1) return; const x = X(Math.min(Math.max(m.ts, t0), t1)), y = Y(m.v), c = m.kind === 'buy' ? '#00ff88' : '#ff3b5c'; g.fillStyle = c; g.strokeStyle = '#000'; g.lineWidth = 2; g.beginPath(); if (m.kind === 'buy') { g.moveTo(x, y + 2); g.lineTo(x - 6, y + 12); g.lineTo(x + 6, y + 12); } else { g.moveTo(x, y - 2); g.lineTo(x - 6, y - 12); g.lineTo(x + 6, y - 12); } g.closePath(); g.stroke(); g.fill(); g.font = 'bold 10px -apple-system,sans-serif'; g.textAlign = x < L + 24 ? 'left' : x > R - 24 ? 'right' : 'center'; g.fillText(m.kind === 'buy' ? 'COMPRA' : 'VENTA', x < L + 24 ? L : x > R - 24 ? R : x, m.kind === 'buy' ? y + 23 : y - 15); });
   g.fillStyle = '#55555d'; g.font = '10px -apple-system,sans-serif'; g.textAlign = 'left'; g.fillText(hhmm(t0), L, H - 4); g.textAlign = 'right'; g.fillText(hhmm(t1), R, H - 4);
   if (o.fmt) { g.textAlign = 'right'; g.fillText(o.fmt(hi - pad), R, T + 2); g.fillText(o.fmt(lo + pad), R, B - 4); }
 }
