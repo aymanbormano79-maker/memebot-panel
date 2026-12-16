@@ -185,11 +185,12 @@ const BASES = [
   'https://raw.githubusercontent.com/' + OWNER + '/' + REPO + '/data/',
 ];
 async function getData(path) {
-  let err = null;
-  for (const b of BASES) {
-    try { return await getJSON(b + path); } catch (e) { err = e; }
-  }
-  throw err || new Error('sin datos');
+  // ask both CDNs in parallel and keep the freshest copy (jsDelivr can lag or cache latest.json; raw can lag on buckets)
+  const rs = await Promise.all(BASES.map((b) => getJSON(b + path).catch(() => null)));
+  const ok = rs.filter((d) => d && typeof d === 'object');
+  if (!ok.length) throw new Error('sin datos');
+  ok.sort((a, b) => ((b.published_ts || b.updated_ts || 0) - (a.published_ts || a.updated_ts || 0)));
+  return ok[0];
 }
 var _unusedTB = async function () {
   const bs = (S.data && S.data.bucket_s) || 20;
