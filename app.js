@@ -14,21 +14,63 @@ const cls = (x) => x > 0 ? 'pos' : x < 0 ? 'neg' : '';
 const num = (x, d) => (x == null || isNaN(x)) ? '—' : Number(x).toLocaleString('es-ES', { maximumFractionDigits: d == null ? 1 : d });
 const px = (p) => p == null ? '—' : (p >= 1 ? p.toFixed(4) : Number(p).toPrecision(4));
 
-async function getJSON(u) { const r = await fetch(u, { cache: 'no-store' }); if (!r.ok) throw new Error(r.status); return r.json(); }
+async function getJSON(u) {
+  const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const to = ctl ? setTimeout(() => ctl.abort(), 12000) : null;
+  try {
+    const r = await fetch(u, ctl ? { cache: 'no-store', signal: ctl.signal } : { cache: 'no-store' });
+    if (!r.ok) throw new Error(r.status);
+    return await r.json();
+  } finally { if (to) clearTimeout(to); }
+}
+let lastErr = '';
+async function tryBucket() {
+  const bs = (S.data && S.data.bucket_s) || 20;
+  const k = Math.floor(Date.now() / 1000 / bs);
+  if (S.data && k <= S.bucket) return false;
+  for (let kk = k; kk > k - 4; kk--) {
+    if (S.data && kk <= S.bucket) break;
+    try { const d = await getJSON(BASE + 'd/' + kk + '.json'); apply(d, kk); return true; } catch (e) { lastErr = String(e && e.message || e); }
+  }
+  return false;
+}
+async function tryLatest() {
+  try {
+    const d = await getJSON(BASE + 'latest.json?t=' + Date.now());
+    if (S.data && (d.bucket || 0) < S.bucket) return false;   // never go backwards
+    apply(d, d.bucket || 0);
+    return true;
+  } catch (e) { lastErr = String(e && e.message || e); return false; }
+}
 async function fetchData() {
   if (S.busy) return; S.busy = true;
   try {
-    const bs = (S.data && S.data.bucket_s) || 20;
-    const k = Math.floor(Date.now() / 1000 / bs);
-    if (S.data && k <= S.bucket) return;
-    for (let kk = k; kk > k - 4; kk--) {
-      if (S.data && kk <= S.bucket) break;
-      try { const d = await getJSON(BASE + 'd/' + kk + '.json'); apply(d, kk); return; } catch (e) { /* older */ }
+    if (!S.data) {
+      // first load: render latest.json as soon as it arrives, in parallel with the newest bucket files
+      await Promise.all([tryLatest(), tryBucket()]);
+      if (!S.data) await tryLatest();
+    } else {
+      const ok = await tryBucket();
+      // buckets missing (publisher gap) -> fall back to latest.json if it is newer than what we show
+      if (!ok && Date.now() / 1000 - (S.data.published_ts || S.data.updated_ts || 0) > 45) await tryLatest();
     }
-    if (!S.data) { const d = await getJSON(BASE + 'latest.json?t=' + Date.now()); apply(d, d.bucket || 0); }
-  } catch (e) { console.warn(e); } finally { S.busy = false; }
+  } catch (e) { console.warn(e); } finally {
+    S.busy = false;
+    if (!S.data) {
+      const el = $('botstatus'); if (el) el.textContent = 'Sin conexión con los datos, reintentando…';
+      const sub = $('sub'); if (sub) sub.textContent = 'No se pudieron cargar los datos (' + lastErr + '). Reintento automático.';
+    }
+  }
 }
-function apply(d, k) { S.data = d; S.bucket = k; try { render(d); } catch (e) { console.error(e); } }
+function apply(d, k) {
+  if (!d || typeof d !== 'object' || d.equity == null) return;
+  const prev = S.data, prevK = S.bucket;
+  S.data = d; S.bucket = Math.max(k || 0, prevK || 0);
+  try { render(d); } catch (e) {
+    console.error(e);
+    const el = $('botstatus'); if (el && el.textContent.indexOf('Conectando') === 0) el.textContent = 'Error al mostrar los datos';
+  }
+}
 
 function stat(label, val, c) { return '<div class="stat"><small>' + esc(label) + '</small><b class="' + (c || '') + '">' + val + '</b></div>'; }
 
@@ -127,8 +169,12 @@ function drawChart(pts, start) {
   $('eqrange').textContent = usd(Math.min(...ys)) + ' – ' + usd(Math.max(...ys));
 }
 
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
 document.addEventListener('visibilitychange', () => { if (!document.hidden) fetchData(); });
 window.addEventListener('resize', () => { if (S.data) drawChart(S.data.equity_curve_ts || [], S.data.start_balance); });
 fetchData();
 setInterval(() => { if (!document.hidden) fetchData(); }, DATA_MS);
+// watchdog: never stay on "Conectando" while data exists
+setInterval(() => { if (!S.data) { S.busy = false; fetchData(); } }, 15000);
+window.addEventListener('pageshow', () => fetchData());
+window.addEventListener('online', () => fetchData());
