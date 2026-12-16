@@ -50,9 +50,9 @@ async function fetchData() {
       await Promise.all([tryLatest(), tryBucket()]);
       if (!S.data) await tryLatest();
     } else {
-      const ok = await tryBucket();
-      // buckets missing (publisher gap) -> fall back to latest.json if it is newer than what we show
-      if (!ok && Date.now() / 1000 - (S.data.published_ts || S.data.updated_ts || 0) > 45) await tryLatest();
+      await tryBucket();
+      // if what we show is older than ~25 s, also check latest.json (freshest copy across both CDNs) and keep the newest
+      if (Date.now() / 1000 - (S.data.published_ts || S.data.updated_ts || 0) > 25) await tryLatest();
     }
   } catch (e) { console.warn(e); } finally {
     S.busy = false;
