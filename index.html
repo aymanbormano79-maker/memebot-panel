@@ -9,67 +9,93 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="MemeBot">
 <meta name="application-name" content="MemeBot">
-<meta name="description" content="Panel en vivo del bot de memecoins (simulación, sin dinero real)">
+<meta name="description" content="Panel en vivo del bot multiagente de memecoins (simulación, sin dinero real)">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="styles.css?v=2">
-<title>MemeBot · En vivo</title>
+<link rel="stylesheet" href="styles.css?v=3">
+<title>MemeBot v2 · En vivo</title>
 </head>
 <body>
 <div id="app">
   <header class="top">
-    <div class="brand"><img src="icons/icon-192.png" alt=""><div><b>MemeBot</b><small id="chains">Memecoins · Solana</small></div></div>
-    <div class="sim">SIMULACIÓN · sin dinero real</div>
+    <div class="brand"><img src="icons/icon-192.png" alt=""><div><b>MemeBot <span class="v">v2</span></b><small>Sistema multiagente · Solana · Base · BSC</small></div></div>
+    <div class="sim">SIMULACIÓN<br><small>sin dinero real</small></div>
   </header>
 
-  <section class="hero">
-    <div class="status"><span class="dot" id="botdot"></span><span id="botstatus">Conectando…</span></div>
-    <div class="balance" id="balance">$0.00</div>
-    <div class="pnlrow"><span id="pnl" class="pnl">+$0.00 (0.00%)</span><span id="mult" class="mult">1.00x</span></div>
-    <div class="sub" id="sub">Saldo inicial $150 · cargando datos…</div>
-  </section>
+  <div id="banner" class="banner hidden"></div>
 
-  <section class="card chartcard">
-    <canvas id="eq" height="190"></canvas>
-    <div class="pills" id="pills">
-      <button data-tf="LIVE" class="on"><i class="ldot"></i>LIVE</button><button data-tf="1H">1H</button><button data-tf="4H">4H</button><button data-tf="1D">1D</button><button data-tf="1W">1W</button><button data-tf="ALL">ALL</button>
+  <section class="hero card glow">
+    <div class="row between">
+      <div class="status"><span class="dot" id="botdot"></span><span id="botstatus">Conectando…</span></div>
+      <span class="chip" id="regime">régimen —</span>
     </div>
-  </section>
-
-  <section class="agents">
-    <div class="card agent"><div class="ah"><span class="pulse"></span>Scanner</div><div id="ag-scanner" class="ab">…</div></div>
-    <div class="card agent"><div class="ah"><span class="pulse"></span>Analyst</div><div id="ag-analyst" class="ab">…</div></div>
-    <div class="card agent"><div class="ah"><span class="pulse"></span>Executor</div><div id="ag-executor" class="ab">…</div></div>
-    <div class="card agent"><div class="ah"><span class="pulse"></span>Risk</div><div id="ag-risk" class="ab">…</div></div>
-  </section>
-
-  <section class="card">
-    <div class="sh"><b>Posiciones abiertas</b><span id="opencount" class="muted"></span></div>
-    <div id="positions"></div>
+    <div class="label">Capital actual</div>
+    <div class="balance" id="balance">—</div>
+    <div class="pnlrow"><span id="pnl" class="pnl">—</span><span id="mult" class="mult">—</span></div>
+    <div class="kv3">
+      <div><small>Capital inicial</small><b id="start">—</b></div>
+      <div><small>Efectivo</small><b id="cash">—</b></div>
+      <div><small>En posiciones</small><b id="openval">—</b></div>
+    </div>
+    <div class="sub" id="sub">cargando datos…</div>
   </section>
 
   <section class="card">
-    <div class="sh"><b>Actividad</b><span class="muted"><i class="ldot"></i>en vivo</span></div>
-    <div id="feed"></div>
+    <div class="row between"><h2>Curva de capital</h2><small id="eqrange" class="muted"></small></div>
+    <canvas id="chart" height="180"></canvas>
+  </section>
+
+  <section class="grid4" id="stats"></section>
+
+  <section>
+    <h2 class="sec">Agentes <small class="muted" id="agentsub"></small></h2>
+    <div id="agents" class="agents"></div>
   </section>
 
   <section class="card">
-    <div class="sh"><b>Operaciones cerradas</b><span id="stats" class="muted"></span></div>
-    <div id="closed"></div>
+    <div class="row between"><h2>Comunicación entre agentes</h2><small class="muted" id="bustotal"></small></div>
+    <div id="bus"></div>
   </section>
 
-  <footer class="foot" id="foot">Datos del bot y precios de DexScreener. Es una simulación: no hay dinero real.</footer>
+  <section class="card">
+    <h2>Posiciones abiertas <small class="muted" id="opencount"></small></h2>
+    <div id="positions" class="list"></div>
+  </section>
+
+  <section class="card">
+    <h2>Historial de operaciones</h2>
+    <div id="trades" class="list"></div>
+  </section>
+
+  <section class="card">
+    <h2>Registro de decisiones</h2>
+    <div id="decisions" class="list small"></div>
+  </section>
+
+  <section class="card">
+    <h2>Mercado y aprendizaje</h2>
+    <div id="market"></div>
+  </section>
+
+  <section class="card danger">
+    <h2>Botón de emergencia</h2>
+    <p class="muted">Abre GitHub con la orden preparada. Pulsa <b>Submit new issue</b>. El bot la lee en menos de 30 s y solo obedece a tu cuenta.</p>
+    <div class="ebtns">
+      <a class="ebtn stop" id="e-stop" target="_blank" rel="noopener">STOP<small>detener compras</small></a>
+      <a class="ebtn resume" id="e-resume" target="_blank" rel="noopener">RESUME<small>reanudar</small></a>
+      <a class="ebtn close" id="e-close" target="_blank" rel="noopener">CLOSE ALL<small>cerrar todo</small></a>
+    </div>
+    <div id="commands" class="list small"></div>
+  </section>
+
+  <section class="card">
+    <h2>Versión anterior (v1)</h2>
+    <div id="v1"></div>
+  </section>
+
+  <footer class="muted" id="foot">Datos reales de mercado (DexScreener, GeckoTerminal, RugCheck, GoPlus). Operaciones simuladas.</footer>
 </div>
-
-<div id="sheet" class="sheet hidden">
-  <div class="sheet-bg" data-close></div>
-  <div class="sheet-body">
-    <div class="grab" data-close></div>
-    <div id="detail"></div>
-  </div>
-</div>
-<canvas id="confetti"></canvas>
-<script src="app.js?v=2"></script>
+<script src="app.js?v=3"><\/script>
 </body>
 </html>
