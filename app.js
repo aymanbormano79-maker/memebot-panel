@@ -30,13 +30,13 @@ async function tryBucket() {
   if (S.data && k <= S.bucket) return false;
   for (let kk = k; kk > k - 4; kk--) {
     if (S.data && kk <= S.bucket) break;
-    try { const d = await getJSON(BASE + 'd/' + kk + '.json'); apply(d, kk); return true; } catch (e) { lastErr = String(e && e.message || e); }
+    try { const d = await getData('d/' + kk + '.json'); apply(d, kk); return true; } catch (e) { lastErr = String(e && e.message || e); }
   }
   return false;
 }
 async function tryLatest() {
   try {
-    const d = await getJSON(BASE + 'latest.json?t=' + Date.now());
+    const d = await getData('latest.json?t=' + Date.now());
     if (S.data && (d.bucket || 0) < S.bucket) return false;   // never go backwards
     apply(d, d.bucket || 0);
     return true;
@@ -75,7 +75,7 @@ function apply(d, k) {
 function stat(label, val, c) { return '<div class="stat"><small>' + esc(label) + '</small><b class="' + (c || '') + '">' + val + '</b></div>'; }
 
 const AGENT_METRICS = {
-  scanner: (m) => [['Tokens/min', num(m.new_tokens_per_min)], ['Universo', num(m.universe, 0)], ['Escaneos', num(m.scans, 0)], ['Vistos', num(m.unique_seen, 0)], ['Enviados', num(m.forwarded_last, 0)], ['API ok/err', num(m.api_ok, 0) + '/' + num(m.api_err, 0)]],
+  scanner: (m) => [['Tokens/min', num(m.tokens_per_min, 0)], ['Nuevos/min', num(m.new_tokens_per_min)], ['Nuevas setup', num(m.forwarded_nuevas_last, 0)], ['Universo', num(m.universe, 0)], ['Escaneos', num(m.scans, 0)], ['Vistos', num(m.unique_seen, 0)], ['Enviados', num(m.forwarded_last, 0)], ['API ok/err', num(m.api_ok, 0) + '/' + num(m.api_err, 0)]],
   analyst: (m) => [['Evaluados', num(m.evaluated, 0)], ['Señales', num(m.signals, 0)], ['Tasa', m.pass_rate_pct == null ? '—' : m.pass_rate_pct + '%'], ['Velas', num(m.ohlcv_fetched, 0)], ['Punt. media', num(m.avg_score)], ['Acierto', m.accuracy_pct == null ? '—' : m.accuracy_pct + '%']],
   risk: (m) => [['Recibidas', num(m.signals_received, 0)], ['Aprobadas', num(m.approved, 0)], ['Vetos', num(m.vetoes, 0)], ['Exposición', m.exposure_pct == null ? '—' : m.exposure_pct + '%'], ['Drawdown', m.drawdown_pct == null ? '—' : m.drawdown_pct + '%'], ['Pérdida día', m.day_loss_pct == null ? '—' : m.day_loss_pct + '%']],
   executor: (m) => [['Compras', num(m.buys, 0)], ['Ventas', num(m.sells, 0)], ['Rechazos', num(m.rejects, 0)], ['Desliz. medio', m.avg_slippage_pct == null ? '—' : m.avg_slippage_pct + '%'], ['Señal→fill', m.avg_signal_to_fill_s == null ? '—' : m.avg_signal_to_fill_s + ' s'], ['Efectivo', usd(m.cash)]],
@@ -178,3 +178,109 @@ setInterval(() => { if (!document.hidden) fetchData(); }, DATA_MS);
 setInterval(() => { if (!S.data) { S.busy = false; fetchData(); } }, 15000);
 window.addEventListener('pageshow', () => fetchData());
 window.addEventListener('online', () => fetchData());
+
+/* ---------- v5: data via jsDelivr (fresh) with raw.githubusercontent fallback ---------- */
+const BASES = [
+  'https://cdn.jsdelivr.net/gh/' + OWNER + '/' + REPO + '@data/',
+  'https://raw.githubusercontent.com/' + OWNER + '/' + REPO + '/data/',
+];
+async function getData(path) {
+  let err = null;
+  for (const b of BASES) {
+    try { return await getJSON(b + path); } catch (e) { err = e; }
+  }
+  throw err || new Error('sin datos');
+}
+var _unusedTB = async function () {
+  const bs = (S.data && S.data.bucket_s) || 20;
+  const k = Math.floor(Date.now() / 1000 / bs);
+  if (S.data && k <= S.bucket) return false;
+  for (let kk = k; kk > k - 4; kk--) {
+    if (S.data && kk <= S.bucket) break;
+    try { const d = await getData('d/' + kk + '.json'); apply(d, kk); return true; } catch (e) { lastErr = String(e && e.message || e); }
+  }
+  return false;
+};
+var _unusedTL = async function () {
+  try {
+    const d = await getData('latest.json?t=' + Date.now());
+    if (S.data && (d.bucket || 0) < S.bucket) return false;
+    apply(d, d.bucket || 0);
+    return true;
+  } catch (e) { lastErr = String(e && e.message || e); return false; }
+};
+
+/* ---------- trades: list near the top + detail sheet ---------- */
+S.tab = 'open';
+S.openTrade = null;
+const SETUP_ES = { principal: 'principal', nuevas: 'nuevas' };
+function tradeRow(h) {
+  const closed = h.status === 'cerrada';
+  const tag = h.setup === 'nuevas' ? '<span class="tag nw">NUEVAS</span>' : '';
+  const right = '<b class="' + cls(h.pnl_usd) + '">' + sgn(h.pnl_usd) + '</b><small class="' + cls(h.pnl_pct) + '">' + pct(h.pnl_pct, 1) + '</small>';
+  const line2 = closed
+    ? 'compra ' + esc(h.buy_time) + ' @ ' + px(h.buy_price) + ' · venta ' + esc(h.sell_time) + ' @ ' + px(h.sell_price)
+    : 'compra ' + esc(h.buy_time) + ' @ ' + px(h.buy_price) + ' · ahora ' + px(h.sell_price);
+  const line3 = closed ? esc(h.exit_reason) : 'abierta · ' + num(h.held_min, 0) + ' min · máx ' + pct(h.peak_pct, 1);
+  return '<div class="it trade" data-id="' + h.id + '"><div class="l"><b>#' + h.id + ' <span class="tag ch">' + (CH[h.chain] || esc(h.chain)) + '</span>' + tag + esc(h.symbol) +
+    ' <span class="tag ' + (closed ? 'sell' : 'buy') + '">' + (closed ? 'CERRADA' : 'ABIERTA') + '</span></b><small>' + line2 + '</small><small>' + line3 + ' · ' + usd(h.size_usd) + '</small></div><div class="r">' + right + '</div></div>';
+}
+function renderTrades(d) {
+  const hist = d.history || [];
+  const open = hist.filter((h) => h.status === 'abierta');
+  const closed = hist.filter((h) => h.status === 'cerrada');
+  $('tabopen').textContent = open.length; $('tabclosed').textContent = closed.length;
+  const list = S.tab === 'open' ? open : S.tab === 'closed' ? closed : hist;
+  $('history').innerHTML = list.map(tradeRow).join('') || '<div class="empty">' + (S.tab === 'open' ? 'No hay posiciones abiertas ahora mismo.' : 'Todavía no hay operaciones cerradas.') + '</div>';
+  const bs = d.by_setup || [];
+  $('setups').innerHTML = bs.length ? bs.map((b) => '<div class="setup"><b>' + (b.setup === 'nuevas' ? 'Setup nuevas (10–60 min)' : 'Setup principal') + '</b><small>' +
+    b.closed + ' cerradas · ' + b.wins + 'G / ' + b.losses + 'P · <span class="' + cls(b.pnl_usd) + '">' + sgn(b.pnl_usd) + '</span>' + (b.open ? ' · ' + b.open + ' abierta(s)' : '') + '</small></div>').join('') : '';
+  if (S.openTrade != null) showTrade(S.openTrade, false);
+}
+function kv(k, v, c) { return '<div><small>' + esc(k) + '</small><b class="' + (c || '') + '">' + v + '</b></div>'; }
+function showTrade(id, open) {
+  const d = S.data; if (!d) return;
+  const h = (d.history || []).find((x) => x.id === id); if (!h) return;
+  S.openTrade = id;
+  const closed = h.status === 'cerrada';
+  let b = '<h2>#' + h.id + ' ' + esc(h.symbol) + ' <span class="tag ch">' + (CH[h.chain] || esc(h.chain)) + '</span>' + (h.setup === 'nuevas' ? '<span class="tag nw">NUEVAS</span>' : '') + '</h2>';
+  b += '<div class="big ' + cls(h.pnl_usd) + '">' + sgn(h.pnl_usd) + ' <small>' + pct(h.pnl_pct, 2) + '</small></div><div class="muted" style="font-size:12px">' + (closed ? 'Resultado final' : 'PnL abierto (estimado al vender ahora)') + '</div>';
+  b += '<div class="kv" style="margin-top:10px">' +
+    kv('Estado', closed ? 'Cerrada' : 'Abierta') + kv('Tamaño', usd(h.size_usd)) +
+    kv('Hora de compra', esc(h.buy_time)) + kv('Precio de compra', px(h.buy_price)) +
+    kv('Precio ejecutado compra', px(h.buy_fill_price)) + kv('Deslizamiento compra', h.buy_slippage_pct == null ? '—' : h.buy_slippage_pct + '%') +
+    kv(closed ? 'Hora de venta' : 'Última actualización', closed ? esc(h.sell_time) : '—') + kv(closed ? 'Precio de venta' : 'Precio actual', px(h.sell_price)) +
+    kv('Motivo de salida', closed ? esc(h.exit_reason) : '—') + kv('Duración', num(h.held_min, 1) + ' min') +
+    kv('Máximo alcanzado', pct(h.peak_pct, 1)) + kv('Comisiones + gas', usd(h.fees_usd, 3)) +
+    kv('Puntuación Analyst', h.score == null ? '—' : num(h.score)) + kv('Setup', esc(SETUP_ES[h.setup] || h.setup)) + '</div>';
+  if ((h.sells || []).length) {
+    b += '<h2 style="margin-top:12px">Ventas</h2><div class="list small">' + h.sells.map((s) => '<div class="it"><div class="l"><b>' + esc(s.reason) + '</b><small>' + esc(s.time) + ' @ ' + px(s.price) + '</small></div><div class="r">' + usd(s.usd) + '<small class="' + cls(s.pnl_usd) + '">' + sgn(s.pnl_usd) + '</small></div></div>').join('') + '</div>';
+  }
+  b += '<p style="margin-top:10px"><a class="lnk" target="_blank" rel="noopener" href="' + esc(h.url) + '">Ver en DexScreener</a></p>';
+  $('sheetbody').innerHTML = b;
+  $('sheet').classList.remove('hidden');
+}
+document.addEventListener('click', (e) => {
+  const t = e.target.closest ? e.target.closest('.tab, .trade, #sheetx') : null;
+  if (!t) { if (e.target.id === 'sheet') { $('sheet').classList.add('hidden'); S.openTrade = null; } return; }
+  if (t.classList.contains('tab')) {
+    S.tab = t.getAttribute('data-tab');
+    document.querySelectorAll('.tab').forEach((x) => x.classList.toggle('on', x === t));
+    if (S.data) renderTrades(S.data);
+  } else if (t.classList.contains('trade')) {
+    showTrade(+t.getAttribute('data-id'), true);
+  } else if (t.id === 'sheetx') { $('sheet').classList.add('hidden'); S.openTrade = null; }
+});
+
+/* ---------- live agent activity ---------- */
+function renderActivity(d) {
+  const a = d.activity || [];
+  $('actsub').textContent = a.length ? 'último mensaje ' + a[0].time : '';
+  $('activity').innerHTML = a.slice(0, 30).map((m) => '<div class="it"><div class="l"><b>' + esc(m.sender) + '</b> <span class="muted">' + esc(m.topic) + '</span><small>' + esc(m.summary) + '</small></div><div class="r muted">' + esc(m.time) + '</div></div>').join('') || '<div class="empty">Sin mensajes todavía</div>';
+}
+const _render = render;
+render = function (d) {
+  _render(d);
+  try { renderTrades(d); } catch (e) { console.error(e); }
+  try { renderActivity(d); } catch (e) { console.error(e); }
+};

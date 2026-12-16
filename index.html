@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="styles.css?v=4">
+<link rel="stylesheet" href="styles.css?v=5">
 <title>MemeBot v2 · En vivo</title>
 </head>
 <body>
@@ -41,6 +41,13 @@
     <div class="sub" id="sub">cargando datos…</div>
   </section>
 
+  <section class="card trades-card" id="tradesec">
+    <div class="row between"><h2>Operaciones</h2><small class="muted">toca una operación para ver el detalle</small></div>
+    <div class="tabs"><button class="tab on" data-tab="open">Abiertas <span id="tabopen">0</span></button><button class="tab" data-tab="closed">Cerradas <span id="tabclosed">0</span></button><button class="tab" data-tab="all">Todas</button></div>
+    <div id="setups" class="setups"></div>
+    <div id="history" class="list"></div>
+  </section>
+
   <section class="card">
     <div class="row between"><h2>Curva de capital</h2><small id="eqrange" class="muted"></small></div>
     <canvas id="chart" height="180"></canvas>
@@ -51,6 +58,11 @@
   <section>
     <h2 class="sec">Agentes <small class="muted" id="agentsub"></small></h2>
     <div id="agents" class="agents"></div>
+  </section>
+
+  <section class="card">
+    <div class="row between"><h2>Actividad de los agentes en vivo</h2><small class="muted" id="actsub"></small></div>
+    <div id="activity" class="list small feed"></div>
   </section>
 
   <section class="card">
@@ -96,6 +108,7 @@
 
   <footer class="muted" id="foot">Datos reales de mercado (DexScreener, GeckoTerminal, RugCheck, GoPlus). Operaciones simuladas.</footer>
 </div>
-<script src="app.js?v=4"></script>
+<div id="sheet" class="sheet hidden"><div class="sheetbox"><button class="sheetx" id="sheetx">&#10005;</button><div id="sheetbody"></div></div></div>
+<script src="app.js?v=5"></script>
 </body>
 </html>
